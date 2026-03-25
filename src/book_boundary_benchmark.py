@@ -31,6 +31,12 @@ try:
 except ImportError:
     GEMINI_AVAILABLE = False
 
+try:
+    from claude_boundary_detector import predict_boundary_claude
+    CLAUDE_AVAILABLE = True
+except ImportError:
+    CLAUDE_AVAILABLE = False
+
 
 # ============================================================================
 # APPROACH A: Semi-Rule-Based + Semi-AI
@@ -70,8 +76,8 @@ class SemiRuleBasedApproach:
             df_train.iloc[0]['text'], self.tokenizer, self.model, include_advanced=True
         ).keys())
 
-        print(f"✓ Total features: {len(self.feature_names)}")
-        print(f"✓ Classes: {self.clf.classes_}")
+        print(f"[OK] Total features: {len(self.feature_names)}")
+        print(f"[OK] Classes: {self.clf.classes_}")
 
     def predict(self, text):
         """Predict section type for a text segment"""
@@ -170,8 +176,8 @@ class FullyAIBasedApproach:
                     'type': section_type,
                 })
 
-        print(f"✓ Selected {len(self.few_shot_examples)} few-shot examples")
-        print(f"✓ Section types: {self.section_types}")
+        print(f"[OK] Selected {len(self.few_shot_examples)} few-shot examples")
+        print(f"[OK] Section types: {self.section_types}")
         return True
 
     def predict(self, text):
@@ -290,6 +296,109 @@ RESPOND: Output ONLY one of these section types, nothing else: {section_types_st
 
 
 # ============================================================================
+# APPROACH C: Claude-Based AI (Alternative to Gemini)
+# ============================================================================
+
+class ClaudeBasedApproach:
+    """
+    Approach C: Fully AI-Based with Claude LLM Prompting
+
+    Uses Anthropic's Claude with few-shot learning:
+    - Learns from 3-5 labeled examples
+    - Prompts Claude to classify text based on semantic understanding
+    - No manual feature engineering
+    - Alternative to Gemini approach
+    """
+
+    def __init__(self, api_key=None):
+        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        self.few_shot_examples = []
+        self.section_types = []
+
+    def train(self, df_train):
+        """Select diverse few-shot examples from training data"""
+        print("\n" + "=" * 70)
+        print("[APPROACH C] Fully AI-Based (Claude LLM Prompting)")
+        print("=" * 70)
+
+        if not self.api_key:
+            warnings.warn("No ANTHROPIC_API_KEY. Approach C will not work.")
+            return False
+
+        if not CLAUDE_AVAILABLE:
+            warnings.warn("anthropic not installed. Approach C will not work.")
+            return False
+
+        # Select one diverse example per class
+        section_types = df_train['section_type'].unique()
+        self.section_types = list(section_types)
+
+        for section_type in section_types:
+            examples = df_train[df_train['section_type'] == section_type]
+            if len(examples) > 0:
+                # Pick first/representative example
+                example_text = examples.iloc[0]['text']
+                self.few_shot_examples.append({
+                    'text': example_text,
+                    'type': section_type,
+                })
+
+        print(f"[OK] Selected {len(self.few_shot_examples)} few-shot examples")
+        print(f"[OK] Section types: {self.section_types}")
+        return True
+
+    def predict(self, text):
+        """Predict section type using Claude semantic understanding"""
+        if not self.api_key or not self.few_shot_examples:
+            return None
+
+        try:
+            return predict_boundary_claude(
+                text,
+                self.few_shot_examples,
+                self.section_types,
+                api_key=self.api_key,
+            )
+
+        except Exception as e:
+            warnings.warn(f"Approach C prediction failed: {e}")
+            return None
+
+    def evaluate(self, df_test):
+        """Evaluate on test set with rate limiting"""
+        y_true = []
+        y_pred = []
+        confidences = []
+
+        print("\n[APPROACH C] Evaluating on test set (with API rate limiting)...")
+
+        for idx, (_, row) in enumerate(tqdm(df_test.iterrows(), total=len(df_test), desc="Approach C")):
+            result = self.predict(row['text'])
+
+            if result is None:
+                continue
+
+            y_true.append(row['section_type'])
+            y_pred.append(result['prediction'])
+            confidences.append(result['confidence'])
+
+            # Rate limiting for API (conservative: 0.5 sec per request)
+            import time
+            time.sleep(0.5)
+
+        if len(y_pred) == 0:
+            return None
+
+        return {
+            'approach': 'Approach C: Fully AI-Based (Claude)',
+            'y_true': np.array(y_true),
+            'y_pred': np.array(y_pred),
+            'confidences': np.array(confidences),
+            'n_evaluated': len(y_pred),
+        }
+
+
+# ============================================================================
 # Evaluation Metrics
 # ============================================================================
 
@@ -340,11 +449,11 @@ def compute_per_class_metrics(y_true, y_pred, classes):
 # Comparison and Visualization
 # ============================================================================
 
-def create_comparison_table(results_a, results_b):
+def create_comparison_table(results_a, results_b, results_c=None):
     """Create side-by-side comparison table"""
-    print("\n" + "=" * 100)
-    print("COMPARISON: APPROACH A vs APPROACH B")
-    print("=" * 100)
+    print("\n" + "=" * 120)
+    print("COMPARISON: All Approaches")
+    print("=" * 120)
 
     approaches = []
     if results_a:
@@ -369,45 +478,57 @@ def create_comparison_table(results_a, results_b):
             'Samples': results_b['n_evaluated'],
         })
 
+    if results_c:
+        metrics_c = compute_metrics(results_c['y_true'], results_c['y_pred'])
+        approaches.append({
+            'Approach': 'Fully-AI-Based (Claude)',
+            'Accuracy': f"{metrics_c['accuracy']:.3f}",
+            'Precision': f"{metrics_c['precision']:.3f}",
+            'Recall': f"{metrics_c['recall']:.3f}",
+            'F1': f"{metrics_c['f1']:.3f}",
+            'Samples': results_c['n_evaluated'],
+        })
+
     df_comparison = pd.DataFrame(approaches)
     print(df_comparison.to_string(index=False))
-    print("=" * 100)
+    print("=" * 120)
 
     return df_comparison
 
 
-def save_detailed_results(results_a, results_b, output_csv):
+def save_detailed_results(results_a, results_b, results_c, output_csv):
     """Save detailed per-sample predictions"""
-    if results_a and results_b:
-        # Both approaches evaluated
-        df = pd.DataFrame({
-            'Text (first 50 chars)': [r[:50] for r in results_a['y_true']],
-            'True Label': results_a['y_true'],
-            'Approach A Prediction': results_a['y_pred'],
-            'Approach A Confidence': results_a['confidences'],
-            'Approach B Prediction': results_b['y_pred'],
-            'Approach B Confidence': results_b['confidences'],
-            'A Correct': results_a['y_pred'] == results_a['y_true'],
-            'B Correct': results_b['y_pred'] == results_b['y_true'],
-            'Agreement': results_a['y_pred'] == results_b['y_pred'],
-        })
-    elif results_a:
-        df = pd.DataFrame({
-            'True Label': results_a['y_true'],
-            'Prediction': results_a['y_pred'],
-            'Confidence': results_a['confidences'],
-            'Correct': results_a['y_pred'] == results_a['y_true'],
-        })
-    else:
-        df = pd.DataFrame({
-            'True Label': results_b['y_true'],
-            'Prediction': results_b['y_pred'],
-            'Confidence': results_b['confidences'],
-            'Correct': results_b['y_pred'] == results_b['y_true'],
-        })
+    # Use the first non-None results for text and true labels
+    base_results = results_a or results_b or results_c
+    if not base_results:
+        return
 
+    data = {
+        'Text (first 50 chars)': [str(t)[:50] for t in base_results['y_true']],
+        'True Label': base_results['y_true'],
+    }
+
+    if results_a:
+        data['Approach A Prediction'] = results_a['y_pred']
+        data['Approach A Confidence'] = results_a['confidences']
+        data['A Correct'] = results_a['y_pred'] == results_a['y_true']
+
+    if results_b:
+        data['Approach B (Gemini) Prediction'] = results_b['y_pred']
+        data['Approach B Confidence'] = results_b['confidences']
+        data['B Correct'] = results_b['y_pred'] == results_b['y_true']
+
+    if results_c:
+        data['Approach C (Claude) Prediction'] = results_c['y_pred']
+        data['Approach C Confidence'] = results_c['confidences']
+        data['C Correct'] = results_c['y_pred'] == results_c['y_true']
+
+    if results_b and results_c:
+        data['B vs C Agreement'] = results_b['y_pred'] == results_c['y_pred']
+
+    df = pd.DataFrame(data)
     df.to_csv(output_csv, index=False)
-    print(f"\n✓ Detailed results saved to {output_csv}")
+    print(f"\n[OK] Detailed results saved to {output_csv}")
 
 
 # ============================================================================
@@ -418,11 +539,12 @@ def run_benchmark(
     csv_path,
     approaches='both',
     gemini_api_key=None,
+    claude_api_key=None,
     output_csv=None,
     test_size=0.2,
     random_state=42,
 ):
-    """Run benchmark comparing both approaches"""
+    """Run benchmark comparing approaches (Approach A, Gemini, and/or Claude)"""
 
     print("\n" + "=" * 100)
     print("BOOK/PAGE BOUNDARY DETECTION: UNIFIED BENCHMARK")
@@ -435,40 +557,41 @@ def run_benchmark(
     if 'text' not in df.columns or 'section_type' not in df.columns:
         raise ValueError("CSV must have 'text' and 'section_type' columns")
 
-    print(f"✓ Loaded {len(df)} samples")
-    print(f"✓ Section types: {df['section_type'].unique()}")
+    print(f"[OK] Loaded {len(df)} samples")
+    print(f"[OK] Section types: {df['section_type'].unique()}")
 
     # Train/test split
     print(f"\nSplitting data (test_size={test_size}, random_state={random_state})...")
     df_train, df_test = train_test_split(df, test_size=test_size, random_state=random_state)
-    print(f"✓ Train: {len(df_train)}, Test: {len(df_test)}")
+    print(f"[OK] Train: {len(df_train)}, Test: {len(df_test)}")
 
-    # Load RoBERTa once (needed for Approach A)
-    if approaches in ['both', 'semi-ai']:
+    # Load RoBERTa once (needed for Approach A: Semi-AI)
+    if approaches in ['semi-ai', 'semi-ai-claude', 'semi-ai-gemini', 'all']:
         print("\nLoading RoBERTa model...")
         tokenizer, model = load_roberta()
 
     results_a = None
     results_b = None
+    results_c = None
 
-    # Approach A: Semi-Rule-Based + Semi-AI
-    if approaches in ['both', 'semi-ai']:
+    # Approach A: Semi-AI (RandomForest ML)
+    if approaches in ['semi-ai', 'semi-ai-claude', 'semi-ai-gemini', 'all']:
         approach_a = SemiRuleBasedApproach(tokenizer, model)
         approach_a.train(df_train)
         results_a = approach_a.evaluate(df_test)
 
         if results_a:
             metrics_a = compute_metrics(results_a['y_true'], results_a['y_pred'])
-            print(f"\n✓ Approach A Results:")
+            print(f"\n[OK] Approach A Results:")
             print(f"  Accuracy: {metrics_a['accuracy']:.3f}")
             print(f"  Precision: {metrics_a['precision']:.3f}")
             print(f"  Recall: {metrics_a['recall']:.3f}")
             print(f"  F1: {metrics_a['f1']:.3f}")
 
-    # Approach B: Fully AI-Based
-    if approaches in ['both', 'fully-ai']:
+    # Approach B: Gemini AI-Based
+    if approaches in ['gemini', 'semi-ai-gemini', 'gemini-claude', 'all']:
         if not GEMINI_AVAILABLE:
-            print("\n⚠ Gemini not available. Install: pip install google-generativeai")
+            print("\n[WARN] Gemini not available. Install: pip install google-generativeai")
         else:
             approach_b = FullyAIBasedApproach(api_key=gemini_api_key)
             if approach_b.train(df_train):
@@ -476,20 +599,37 @@ def run_benchmark(
 
                 if results_b:
                     metrics_b = compute_metrics(results_b['y_true'], results_b['y_pred'])
-                    print(f"\n✓ Approach B Results:")
+                    print(f"\n[OK] Approach B Results:")
                     print(f"  Accuracy: {metrics_b['accuracy']:.3f}")
                     print(f"  Precision: {metrics_b['precision']:.3f}")
                     print(f"  Recall: {metrics_b['recall']:.3f}")
                     print(f"  F1: {metrics_b['f1']:.3f}")
 
+    # Approach C: Claude AI-Based
+    if approaches in ['claude', 'semi-ai-claude', 'gemini-claude', 'all']:
+        if not CLAUDE_AVAILABLE:
+            print("\n[WARN] Claude not available. Install: pip install anthropic")
+        else:
+            approach_c = ClaudeBasedApproach(api_key=claude_api_key)
+            if approach_c.train(df_train):
+                results_c = approach_c.evaluate(df_test)
+
+                if results_c:
+                    metrics_c = compute_metrics(results_c['y_true'], results_c['y_pred'])
+                    print(f"\n[OK] Approach C Results:")
+                    print(f"  Accuracy: {metrics_c['accuracy']:.3f}")
+                    print(f"  Precision: {metrics_c['precision']:.3f}")
+                    print(f"  Recall: {metrics_c['recall']:.3f}")
+                    print(f"  F1: {metrics_c['f1']:.3f}")
+
     # Comparison
-    df_comparison = create_comparison_table(results_a, results_b)
+    df_comparison = create_comparison_table(results_a, results_b, results_c)
 
     # Save results
     if output_csv:
-        save_detailed_results(results_a, results_b, output_csv)
+        save_detailed_results(results_a, results_b, results_c, output_csv)
 
-    return results_a, results_b, df_comparison
+    return results_a, results_b, results_c, df_comparison
 
 
 # ============================================================================
@@ -498,7 +638,7 @@ def run_benchmark(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Book/Page Boundary Detection: Compare two approaches"
+        description="Book/Page Boundary Detection: Compare approaches (Approach A, Gemini, Claude)"
     )
     parser.add_argument(
         "--csv",
@@ -507,14 +647,19 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--approaches",
-        default="both",
-        choices=["both", "semi-ai", "fully-ai"],
-        help="Which approaches to run",
+        default="semi-ai",
+        choices=["semi-ai", "gemini", "claude", "semi-ai-claude", "semi-ai-gemini", "gemini-claude", "all"],
+        help="Which approaches to run: semi-ai, gemini, claude, semi-ai-claude, semi-ai-gemini, gemini-claude, all",
     )
     parser.add_argument(
         "--gemini-key",
         default=None,
         help="Google API key (or use GOOGLE_API_KEY env var)",
+    )
+    parser.add_argument(
+        "--claude-key",
+        default=None,
+        help="Anthropic API key (or use ANTHROPIC_API_KEY env var)",
     )
     parser.add_argument(
         "--output-csv",
@@ -534,6 +679,7 @@ if __name__ == "__main__":
         csv_path=args.csv,
         approaches=args.approaches,
         gemini_api_key=args.gemini_key,
+        claude_api_key=args.claude_key,
         output_csv=args.output_csv,
         test_size=args.test_size,
     )
