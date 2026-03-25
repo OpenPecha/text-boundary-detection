@@ -20,19 +20,48 @@ Detect structural boundaries in documents (title, header, body, footer, intro, e
 - Press `Win + X` and select "Terminal" (Admin)
 - Or search "Windows Terminal" in Start menu and run as Administrator
 
-**Step 2: Navigate to Project Directory**
+**Step 2: Check Python Version (Must be 3.10 or above)**
+```bash
+python --version
+```
+If you see Python 3.10 or higher, continue to Step 3.
+
+If you have multiple Python versions, find Python 3.10+:
+```bash
+# Check for specific Python versions
+py -3.10 --version
+py -3.11 --version
+py -3.12 --version
+```
+
+**Step 3: Navigate to Project Directory**
 ```bash
 cd C:\Users\YOUR_USERNAME\text-boundary-detection
 ```
 Replace `YOUR_USERNAME` with your actual Windows username.
 
-**Step 3: Create Virtual Environment**
+**Step 4: Create Virtual Environment with Python 3.10+**
+
+If your default Python is 3.10 or above:
 ```bash
 python -m venv venv
 ```
-This creates a `venv` folder in your project directory.
 
-**Step 4: Activate Virtual Environment**
+If you need to specify a specific Python version:
+```bash
+# Using Python 3.10
+py -3.10 -m venv venv
+
+# Or Python 3.11
+py -3.11 -m venv venv
+
+# Or Python 3.12
+py -3.12 -m venv venv
+```
+
+This creates a `venv` folder in your project directory with Python 3.10+.
+
+**Step 5: Activate Virtual Environment**
 ```bash
 # For Windows PowerShell
 venv\Scripts\Activate.ps1
@@ -46,11 +75,13 @@ source venv/Scripts/activate
 
 You'll know it's activated when you see `(venv)` at the start of your terminal prompt.
 
-**Step 5: Verify Python and Pip**
+**Step 6: Verify Python and Pip (Check Version)**
 ```bash
 python --version
 pip --version
 ```
+
+**Important:** Verify that the Python version shown is 3.10 or above. If it's not, you may have the wrong Python in your PATH or venv wasn't created correctly.
 
 ---
 

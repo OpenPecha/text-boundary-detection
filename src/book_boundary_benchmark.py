@@ -1,13 +1,3 @@
-"""
-Book/Page Boundary Detection: Unified Benchmark
-
-Compares two approaches:
-1. Semi-Rule-Based + Semi-AI: Statistical features + RandomForest
-2. Fully AI-Based: Google Gemini semantic understanding
-
-Both approaches evaluated on same labeled book page data.
-"""
-
 import os
 import argparse
 import warnings

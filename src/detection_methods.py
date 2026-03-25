@@ -22,7 +22,7 @@ from sklearn.preprocessing import StandardScaler
 import bisect
 
 # Configuration
-MINIMAL_STABLE_LENGTH = 60  # From RoFT notebook
+MINIMAL_STABLE_LENGTH = 30  # From RoFT notebook
 WINDOW_SIZE = 100
 DEVICE = os.getenv("TORCH_DEVICE", "cpu")
 MODEL_NAME = "roberta-base"

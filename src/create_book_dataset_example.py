@@ -218,7 +218,7 @@ def create_example_dataset(output_path="example_book_data.csv"):
     output_file = Path(output_path)
     df.to_csv(output_file, index=False)
 
-    print(f"✓ Created example dataset: {output_file}")
+    print(f"[OK] Created example dataset: {output_file}")
     print(f"  Total examples: {len(df)}")
     print(f"  Section types: {df['section_type'].unique()}")
     print(f"  Examples per type:")
@@ -270,7 +270,7 @@ def create_your_own_template(output_path="my_book_data_template.csv"):
     df = pd.DataFrame(template_data)
     df.to_csv(output_path, index=False)
 
-    print(f"\n✓ Created template: {output_path}")
+    print(f"\n[OK] Created template: {output_path}")
     print("  Edit this file and replace the placeholder texts with your actual labeled data.")
 
 

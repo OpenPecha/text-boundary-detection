@@ -1,0 +1,6 @@
+text,section_type,source,page
+YOUR TITLE TEXT HERE,title,your_book.pdf,1
+YOUR HEADER TEXT HERE,header,your_book.pdf,1
+YOUR BODY TEXT HERE - This should be the main prose content of the page.,body,your_book.pdf,1
+YOUR INTRO TEXT HERE - Brief introductory sentence or paragraph.,intro,your_book.pdf,1
+Page 1 | Your Book Title | 2024,footer,your_book.pdf,1
