@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Data files
+data/*.csv
+!data/example_book_data.csv
+!data/my_book_data_template.csv
+
+# Cache
+.cache/
+*.pickle
+*.pkl
+*.pyc
+
+# Results
+results/
+benchmark_results/
+benchmark_cache/
+
+# Environment variables
+.env
+.env.local
+
+# Project specific
+roberta_base/
+cache/
+sliding_window_data/
+ss_nlls*
