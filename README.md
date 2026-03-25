@@ -14,6 +14,46 @@ Detect structural boundaries in documents (title, header, body, footer, intro, e
 
 ## Quick Start
 
+### 0. Setup Windows Terminal Environment
+
+**Step 1: Open Windows Terminal**
+- Press `Win + X` and select "Terminal" (Admin)
+- Or search "Windows Terminal" in Start menu and run as Administrator
+
+**Step 2: Navigate to Project Directory**
+```bash
+cd C:\Users\YOUR_USERNAME\text-boundary-detection
+```
+Replace `YOUR_USERNAME` with your actual Windows username.
+
+**Step 3: Create Virtual Environment**
+```bash
+python -m venv venv
+```
+This creates a `venv` folder in your project directory.
+
+**Step 4: Activate Virtual Environment**
+```bash
+# For Windows PowerShell
+venv\Scripts\Activate.ps1
+
+# For Windows CMD (Command Prompt)
+venv\Scripts\activate.bat
+
+# For Git Bash
+source venv/Scripts/activate
+```
+
+You'll know it's activated when you see `(venv)` at the start of your terminal prompt.
+
+**Step 5: Verify Python and Pip**
+```bash
+python --version
+pip --version
+```
+
+---
+
 ### 1. Install Python Dependencies
 
 ```bash
@@ -229,6 +269,22 @@ text-boundary-detection/
 | `Model not found (404)` | Check API key, verify model access |
 | `No GOOGLE_API_KEY` | Skip Gemini or set key (approach will skip gracefully) |
 
+### Windows Terminal Issues
+
+| Issue | Solution |
+|-------|----------|
+| `venv\Scripts\Activate.ps1` not found | Check the venv folder exists: `dir venv` |
+| `cannot be loaded because running scripts is disabled` | Run: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` |
+| `'python' is not recognized` | Python not in PATH. Reinstall Python and check "Add Python to PATH" during installation |
+| `pip: command not found` | Ensure venv is activated - check for `(venv)` at terminal prompt |
+| Wrong Python version running | Check: `python --version` after activating venv |
+| Mixing global and venv packages | Always activate venv first before running pip install |
+
+**To deactivate virtual environment:**
+```bash
+deactivate
+```
+
 ---
 
 ## Requirements
@@ -300,6 +356,73 @@ python src/book_boundary_benchmark.py --csv data/my_book_data.csv --approaches a
 
 # See all options
 python src/book_boundary_benchmark.py --help
+```
+
+---
+
+## Complete Windows Terminal Workflow
+
+**First Time Setup (One-time only):**
+
+```bash
+# 1. Open Windows Terminal as Administrator (Win + X, select Terminal)
+
+# 2. Navigate to project directory
+cd C:\Users\YOUR_USERNAME\text-boundary-detection
+
+# 3. Create virtual environment
+python -m venv venv
+
+# 4. Activate virtual environment (choose one based on your shell)
+# For PowerShell:
+venv\Scripts\Activate.ps1
+
+# For Command Prompt:
+venv\Scripts\activate.bat
+
+# 5. Install dependencies (do this once)
+pip install -r requirements.txt
+
+# 6. Verify installation
+python -c "import torch; print('PyTorch OK')"
+python -c "import pandas; print('Pandas OK')"
+```
+
+**Running the Project (Every time):**
+
+```bash
+# 1. Open Windows Terminal
+# 2. Navigate to project
+cd C:\Users\YOUR_USERNAME\text-boundary-detection
+
+# 3. Activate venv (you'll see (venv) in your prompt)
+venv\Scripts\Activate.ps1
+
+# 4. Generate example data (first time only)
+python src/create_book_dataset_example.py
+
+# 5. Run benchmark with your approach choice
+python src/book_boundary_benchmark.py --csv data/example_book_data.csv --approaches semi-ai
+
+# 6. When done, deactivate (optional)
+deactivate
+```
+
+**With API Keys (for Claude/Gemini):**
+
+```bash
+# 1. Activate venv first
+venv\Scripts\Activate.ps1
+
+# 2. Set API key (for current session only)
+$env:ANTHROPIC_API_KEY="your-claude-api-key"
+$env:GOOGLE_API_KEY="your-gemini-api-key"
+
+# 3. Run with API-based approach
+python src/book_boundary_benchmark.py --csv data/example_book_data.csv --approaches claude
+
+# 4. Check if key is set
+echo $env:ANTHROPIC_API_KEY
 ```
 
 ---
